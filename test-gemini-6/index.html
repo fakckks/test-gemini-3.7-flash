@@ -1,0 +1,1973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriLift — 3-Elevator Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --bg-card: #111827;
+      --bg-card-subtle: #172136;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-bright: rgba(255, 255, 255, 0.16);
+      
+      --accent-cyan: #06b6d4;
+      --accent-blue: #3b82f6;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-violet: #8b5cf6;
+
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+
+      --floor-height: 86px;
+      --num-floors: 6;
+      --cabin-width: 80px;
+      --cabin-height: 74px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(59, 130, 246, 0.15), transparent),
+        radial-gradient(circle 600px at 100% 100%, rgba(139, 92, 246, 0.08), transparent);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* HEADER */
+    header {
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(9, 13, 22, 0.75);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+    }
+
+    .brand-icon svg {
+      width: 22px;
+      height: 22px;
+      color: white;
+    }
+
+    .brand-text h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .brand-text p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .header-stats {
+      display: flex;
+      gap: 20px;
+      background: var(--bg-card);
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+
+    .stat-pill .label {
+      color: var(--text-muted);
+    }
+
+    .stat-pill .val {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .stat-pill.cyan .val { color: var(--accent-cyan); }
+    .stat-pill.emerald .val { color: var(--accent-emerald); }
+    .stat-pill.amber .val { color: var(--accent-amber); }
+
+    /* MAIN LAYOUT */
+    .app-container {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      padding: 24px 28px;
+      max-width: 1540px;
+      margin: 0 auto;
+      width: 100%;
+      flex: 1;
+    }
+
+    @media (max-width: 1080px) {
+      .app-container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* CONTROL PANEL (LEFT) */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title svg {
+      width: 16px;
+      height: 16px;
+      color: var(--accent-cyan);
+    }
+
+    /* Quick Spawn Group */
+    .button-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      border-radius: 10px;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.45);
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: var(--bg-card-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-bright);
+      color: #fff;
+    }
+
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .btn-emerald:hover {
+      background: rgba(16, 185, 129, 0.25);
+      border-color: var(--accent-emerald);
+    }
+
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .btn-amber:hover {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--accent-amber);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.12);
+      color: var(--accent-rose);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+    }
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: var(--accent-rose);
+    }
+
+    .btn-full {
+      grid-column: 1 / -1;
+    }
+
+    /* Custom Spawn Section */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .form-group select,
+    .form-group input {
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .form-group select:focus,
+    .form-group input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    /* Settings / Speed */
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+    }
+
+    .setting-item:not(:last-child) {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .setting-label {
+      font-size: 0.8rem;
+      color: var(--text-main);
+    }
+
+    .speed-buttons {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-card-subtle);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .speed-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: 'JetBrains Mono', monospace;
+      transition: all 0.15s;
+    }
+
+    .speed-btn.active {
+      background: var(--accent-cyan);
+      color: #090d16;
+    }
+
+    /* Toggle switch */
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      transition: .2s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-muted);
+      transition: .2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: rgba(6, 182, 212, 0.25);
+      border-color: var(--accent-cyan);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(18px);
+      background-color: var(--accent-cyan);
+    }
+
+    /* Elevators Status Mini Cards */
+    .elevators-status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .el-mini-card {
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+    }
+
+    .el-mini-card.active-e1 { border-top: 3px solid var(--accent-cyan); }
+    .el-mini-card.active-e2 { border-top: 3px solid var(--accent-violet); }
+    .el-mini-card.active-e3 { border-top: 3px solid var(--accent-amber); }
+
+    .el-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .el-floor-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .el-state-tag {
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-dim);
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .el-state-tag.moving { color: var(--accent-cyan); background: rgba(6, 182, 212, 0.1); }
+    .el-state-tag.boarding { color: var(--accent-emerald); background: rgba(16, 185, 129, 0.1); }
+    .el-state-tag.occupied { color: var(--accent-amber); background: rgba(245, 158, 11, 0.1); }
+
+    /* BUILDING VISUALIZATION (RIGHT) */
+    .building-wrapper {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      min-width: 620px;
+    }
+
+    .building-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .building-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .building-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* BUILDING CROSS SECTION */
+    .building-grid {
+      display: grid;
+      grid-template-columns: 70px 1fr 300px 90px;
+      position: relative;
+      background: #0b111e;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    /* Column 1: Floor indicator column */
+    .floor-labels-col {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border-subtle);
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .floor-label-cell {
+      height: var(--floor-height);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--border-subtle);
+      position: relative;
+    }
+
+    .floor-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+
+    .floor-sub {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    /* Column 2: Waiting Queue Platform */
+    .waiting-area-col {
+      display: flex;
+      flex-direction: column;
+      border-right: 2px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.5), rgba(15, 23, 42, 0.9));
+      position: relative;
+    }
+
+    .floor-waiting-row {
+      height: var(--floor-height);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 8px;
+      position: relative;
+    }
+
+    .floor-walkway-line {
+      position: absolute;
+      bottom: 6px;
+      left: 10px;
+      right: 4px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 2px;
+    }
+
+    .queue-container {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      flex-direction: row-reverse; /* first in queue is closest to elevators (on the right) */
+      z-index: 2;
+      overflow-x: auto;
+      max-width: 100%;
+      padding-bottom: 4px;
+    }
+
+    .queue-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    .queue-indicator-empty {
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.15);
+      font-weight: 500;
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      pointer-events: none;
+    }
+
+    /* Column 3: Elevator Shafts */
+    .elevator-shafts-col {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #080c14;
+      position: relative;
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .shaft {
+      position: relative;
+      height: calc(var(--floor-height) * var(--num-floors));
+      border-right: 1px dashed rgba(255, 255, 255, 0.07);
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 85px,
+        rgba(255, 255, 255, 0.04) 85px,
+        rgba(255, 255, 255, 0.04) 86px
+      );
+    }
+    .shaft:last-child {
+      border-right: none;
+    }
+
+    /* Shaft wire rope */
+    .shaft-rope {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.06);
+      transform: translateX(-50%);
+    }
+
+    /* Elevator Cabin */
+    .elevator-cabin {
+      position: absolute;
+      left: 50%;
+      width: var(--cabin-width);
+      height: var(--cabin-height);
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #1f293d 0%, #131b2e 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      box-shadow: 
+        0 4px 16px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2),
+        0 0 12px rgba(6, 182, 212, 0.15);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: bottom 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .cabin-roof {
+      height: 16px;
+      background: #0f172a;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+
+    .cabin-id {
+      font-size: 0.6rem;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .cabin-screen {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .cabin-interior {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 4px;
+      background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.08), transparent);
+    }
+
+    /* Cabin Doors */
+    .cabin-doors {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .door-left, .door-right {
+      flex: 1;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      position: relative;
+      transition: transform 0.45s ease-in-out;
+    }
+
+    .door-left {
+      border-right: 1px solid rgba(6, 182, 212, 0.5);
+      transform-origin: left;
+    }
+    .door-right {
+      border-left: 1px solid rgba(6, 182, 212, 0.5);
+      transform-origin: right;
+    }
+
+    .door-window {
+      position: absolute;
+      top: 6px;
+      width: 14px;
+      height: 24px;
+      background: rgba(6, 182, 212, 0.15);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      border-radius: 3px;
+    }
+    .door-left .door-window { right: 4px; }
+    .door-right .door-window { left: 4px; }
+
+    /* Open Door State */
+    .elevator-cabin.doors-open .door-left {
+      transform: translateX(-100%);
+    }
+    .elevator-cabin.doors-open .door-right {
+      transform: translateX(100%);
+    }
+
+    /* Column 4: Arrival / Exit Area */
+    .exit-area-col {
+      display: flex;
+      flex-direction: column;
+      background: rgba(0, 0, 0, 0.15);
+    }
+
+    .floor-exit-row {
+      height: var(--floor-height);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px;
+      display: flex;
+      align-items: flex-end;
+      position: relative;
+    }
+
+    .exit-zone-label {
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      font-weight: 600;
+      position: absolute;
+      top: 6px;
+      left: 8px;
+    }
+
+    /* PERSON AVATAR & COMPONENT */
+    .person {
+      position: relative;
+      width: 32px;
+      height: 48px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.25s ease, opacity 0.3s ease;
+      animation: personEnter 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .person:hover {
+      transform: translateY(-4px) scale(1.08);
+      z-index: 50;
+    }
+
+    @keyframes personEnter {
+      from {
+        opacity: 0;
+        transform: translateX(-20px) scale(0.7);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    .person-head {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fed7aa;
+      border: 1.5px solid rgba(0, 0, 0, 0.2);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      position: relative;
+    }
+
+    .person-body {
+      width: 22px;
+      height: 24px;
+      border-radius: 6px 6px 4px 4px;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.25);
+    }
+
+    .person-legs {
+      display: flex;
+      gap: 3px;
+      margin-top: -1px;
+    }
+
+    .leg {
+      width: 4px;
+      height: 9px;
+      background: #1e293b;
+      border-radius: 0 0 2px 2px;
+    }
+
+    .person-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+
+    /* Color variations for people */
+    .p-theme-0 .person-body { background: #3b82f6; }
+    .p-theme-1 .person-body { background: #10b981; }
+    .p-theme-2 .person-body { background: #f59e0b; }
+    .p-theme-3 .person-body { background: #ec4899; }
+    .p-theme-4 .person-body { background: #8b5cf6; }
+    .p-theme-5 .person-body { background: #06b6d4; }
+    .p-theme-6 .person-body { background: #f97316; }
+
+    /* Exiting Person Animation */
+    .person.exiting {
+      animation: personExit 1.2s forwards ease-in-out;
+      pointer-events: none;
+    }
+
+    @keyframes personExit {
+      0% {
+        transform: translateX(0);
+        opacity: 1;
+      }
+      70% {
+        transform: translateX(35px);
+        opacity: 0.9;
+      }
+      100% {
+        transform: translateX(65px);
+        opacity: 0;
+      }
+    }
+
+    /* Checkmark on delivered person */
+    .delivered-check {
+      position: absolute;
+      top: -10px;
+      background: var(--accent-emerald);
+      color: white;
+      border-radius: 50%;
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4);
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0); }
+      to { transform: scale(1); }
+    }
+
+    /* GLOBAL CUSTOM FLOATING TOOLTIP */
+    #tooltip {
+      position: fixed;
+      background: rgba(17, 24, 39, 0.95);
+      border: 1px solid var(--accent-cyan);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 12px rgba(6, 182, 212, 0.25);
+      backdrop-filter: blur(8px);
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.75rem;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tt-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      font-size: 0.78rem;
+    }
+
+    .tt-target {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .tt-target-badge {
+      background: linear-gradient(135deg, var(--accent-cyan), #2563eb);
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+    }
+
+    .tt-sub {
+      color: var(--text-muted);
+      font-size: 0.7rem;
+    }
+
+    /* Activity Feed at Bottom of Sidebar */
+    .activity-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 140px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      padding-right: 4px;
+    }
+
+    .activity-feed::-webkit-scrollbar {
+      width: 4px;
+    }
+    .activity-feed::-webkit-scrollbar-thumb {
+      background: var(--border-bright);
+      border-radius: 4px;
+    }
+
+    .feed-item {
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .feed-time {
+      color: var(--text-dim);
+    }
+
+    .feed-highlight {
+      color: var(--accent-cyan);
+    }
+
+    /* RULES FOOTER / BANNER */
+    .rules-banner {
+      background: var(--bg-card-subtle);
+      border: 1px dashed var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .rules-banner svg {
+      width: 20px;
+      height: 20px;
+      color: var(--accent-cyan);
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
+          <path d="M12 7v10"/>
+          <path d="m9 10 3-3 3 3"/>
+          <path d="m9 14 3 3 3-3"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>TriLift Simulation</h1>
+        <p>3 Elevators &bull; 1 Person Capacity per Cabin &bull; First-Come Queue</p>
+      </div>
+    </div>
+
+    <!-- Live Counters -->
+    <div class="header-stats">
+      <div class="stat-pill amber">
+        <span class="label">Waiting:</span>
+        <span class="val" id="stat-waiting">0</span>
+      </div>
+      <div class="stat-pill cyan">
+        <span class="label">In Transit:</span>
+        <span class="val" id="stat-transit">0</span>
+      </div>
+      <div class="stat-pill emerald">
+        <span class="label">Delivered:</span>
+        <span class="val" id="stat-delivered">0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN APP CONTAINER -->
+  <div class="app-container">
+    
+    <!-- LEFT COLUMN: CONTROLS & STATUS -->
+    <div class="controls-panel">
+      
+      <!-- QUICK SPAWN CARD -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          Quick Spawn People
+        </div>
+        <div class="button-grid">
+          <button class="btn btn-primary" onclick="spawnRandomPeople(1)">+1 Random</button>
+          <button class="btn btn-emerald" onclick="spawnRandomPeople(3)">+3 People</button>
+          <button class="btn btn-amber" onclick="spawnRandomPeople(6)">+6 People</button>
+          <button class="btn btn-secondary" onclick="spawnRushHour()">⚡ Rush Hour (10)</button>
+        </div>
+      </div>
+
+      <!-- CUSTOM SPAWN CARD -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Custom Person Spawn
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Start Floor</label>
+            <select id="select-start-floor">
+              <option value="1">Floor 1 (Ground)</option>
+              <option value="2">Floor 2</option>
+              <option value="3">Floor 3</option>
+              <option value="4">Floor 4</option>
+              <option value="5">Floor 5</option>
+              <option value="6">Floor 6 (Top)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Destination Floor</label>
+            <select id="select-target-floor">
+              <option value="1">Floor 1 (Ground)</option>
+              <option value="2">Floor 2</option>
+              <option value="3">Floor 3</option>
+              <option value="4" selected>Floor 4</option>
+              <option value="5">Floor 5</option>
+              <option value="6">Floor 6 (Top)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>Quantity to Spawn</label>
+            <input type="number" id="input-spawn-count" value="1" min="1" max="20" />
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="spawnCustomPeople()">Spawn Person</button>
+      </div>
+
+      <!-- ELEVATORS TELEMETRY -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 12h10"/><path d="M12 7v10"/></svg>
+          Elevators Live Telemetry
+        </div>
+        <div class="elevators-status-grid">
+          <div class="el-mini-card active-e1">
+            <span class="el-title">ELEVATOR 1</span>
+            <span class="el-floor-badge" id="e1-floor">L1</span>
+            <span class="el-state-tag" id="e1-state">IDLE</span>
+          </div>
+          <div class="el-mini-card active-e2">
+            <span class="el-title">ELEVATOR 2</span>
+            <span class="el-floor-badge" id="e2-floor">L1</span>
+            <span class="el-state-tag" id="e2-state">IDLE</span>
+          </div>
+          <div class="el-mini-card active-e3">
+            <span class="el-title">ELEVATOR 3</span>
+            <span class="el-floor-badge" id="e3-floor">L1</span>
+            <span class="el-state-tag" id="e3-state">IDLE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMULATION SETTINGS -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Simulation Controls
+        </div>
+        <div class="setting-item">
+          <span class="setting-label">Speed Multiplier</span>
+          <div class="speed-buttons">
+            <button class="speed-btn" onclick="setSpeed(0.5, this)">0.5x</button>
+            <button class="speed-btn active" onclick="setSpeed(1, this)">1x</button>
+            <button class="speed-btn" onclick="setSpeed(2, this)">2x</button>
+            <button class="speed-btn" onclick="setSpeed(4, this)">4x</button>
+          </div>
+        </div>
+        <div class="setting-item">
+          <span class="setting-label">Auto Traffic Generator</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-auto-spawn" onchange="toggleAutoSpawn(this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-item">
+          <span class="setting-label">Sound Effects (Web Audio)</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-sound" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="margin-top: 10px;">
+          <button class="btn btn-danger btn-full" onclick="resetSimulation()">Reset All</button>
+        </div>
+      </div>
+
+      <!-- LIVE LOG -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Activity Log
+        </div>
+        <div class="activity-feed" id="activity-feed">
+          <div class="feed-item"><span class="feed-time">00:00</span> Simulation initialized with 3 elevators.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: BUILDING CROSS-SECTION -->
+    <div class="building-wrapper">
+      <div class="building-header">
+        <div class="building-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 22V2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v20"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h2"/><path d="M18 18h2a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
+          Building Cross-Section (6 Floors)
+        </div>
+        <div class="building-legend">
+          <div class="legend-item">
+            <div class="legend-dot" style="background: var(--accent-amber);"></div>
+            <span>Waiting in Queue</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background: var(--accent-cyan);"></div>
+            <span>In Elevator (Cap: 1)</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background: var(--accent-emerald);"></div>
+            <span>Arrived & Exit</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- The Multi-Floor Building Grid -->
+      <div class="building-grid" id="building-grid">
+        
+        <!-- Floor Number Labels (Col 1) -->
+        <div class="floor-labels-col" id="floor-labels-col">
+          <!-- Floors 6 down to 1 generated by JS -->
+        </div>
+
+        <!-- Waiting People Lobby Platform (Col 2) -->
+        <div class="waiting-area-col" id="waiting-area-col">
+          <!-- Queues for each floor generated by JS -->
+        </div>
+
+        <!-- 3 Elevator Shafts (Col 3) -->
+        <div class="elevator-shafts-col" id="elevator-shafts-col">
+          <!-- Shaft 1 -->
+          <div class="shaft" id="shaft-1">
+            <div class="shaft-rope"></div>
+            <div class="elevator-cabin" id="cabin-1" style="bottom: 0px;">
+              <div class="cabin-roof">
+                <span class="cabin-id">E1</span>
+                <span class="cabin-screen" id="cabin-1-screen">● 1</span>
+              </div>
+              <div class="cabin-interior" id="cabin-1-interior"></div>
+              <div class="cabin-doors">
+                <div class="door-left"><div class="door-window"></div></div>
+                <div class="door-right"><div class="door-window"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shaft 2 -->
+          <div class="shaft" id="shaft-2">
+            <div class="shaft-rope"></div>
+            <div class="elevator-cabin" id="cabin-2" style="bottom: 0px;">
+              <div class="cabin-roof">
+                <span class="cabin-id">E2</span>
+                <span class="cabin-screen" id="cabin-2-screen">● 1</span>
+              </div>
+              <div class="cabin-interior" id="cabin-2-interior"></div>
+              <div class="cabin-doors">
+                <div class="door-left"><div class="door-window"></div></div>
+                <div class="door-right"><div class="door-window"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shaft 3 -->
+          <div class="shaft" id="shaft-3">
+            <div class="shaft-rope"></div>
+            <div class="elevator-cabin" id="cabin-3" style="bottom: 0px;">
+              <div class="cabin-roof">
+                <span class="cabin-id">E3</span>
+                <span class="cabin-screen" id="cabin-3-screen">● 1</span>
+              </div>
+              <div class="cabin-interior" id="cabin-3-interior"></div>
+              <div class="cabin-doors">
+                <div class="door-left"><div class="door-window"></div></div>
+                <div class="door-right"><div class="door-window"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exit / Arrived Area (Col 4) -->
+        <div class="exit-area-col" id="exit-area-col">
+          <!-- Floors 6 down to 1 exit walkways -->
+        </div>
+
+      </div>
+
+      <!-- Instruction note -->
+      <div class="rules-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <div>
+          <strong>Strict 1-Person Capacity:</strong> When an elevator arrives, only the 1st person in queue boards it. Others wait in line for the next available elevator. <em>Hover over any person to view their target floor destination!</em>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FLOATING TOOLTIP ELEMENT -->
+  <div id="tooltip">
+    <div class="tt-header" id="tt-name">Person #1</div>
+    <div class="tt-target">
+      <span>Destination:</span>
+      <span class="tt-target-badge" id="tt-target">Floor 4</span>
+    </div>
+    <div class="tt-sub" id="tt-status">Waiting at Floor 1</div>
+  </div>
+
+  <!-- JAVASCRIPT SIMULATION LOGIC -->
+  <script>
+    // ==========================================
+    // CONFIGURATION & STATE
+    // ==========================================
+    const NUM_FLOORS = 6;
+    const FLOOR_HEIGHT = 86; // in px
+    let speedMultiplier = 1.0;
+    let personIdCounter = 1;
+    let autoSpawnInterval = null;
+
+    // Audio Context (Synthesized sound effects)
+    let audioCtx = null;
+    function playChime(freq1 = 587.33, freq2 = 880) {
+      if (!document.getElementById('toggle-sound').checked) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        
+        // Tone 1
+        const osc1 = audioCtx.createOscillator();
+        const gain1 = audioCtx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq1, now);
+        gain1.gain.setValueAtTime(0.12, now);
+        gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        osc1.connect(gain1);
+        gain1.connect(audioCtx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.5);
+
+        // Tone 2
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq2, now + 0.12);
+        gain2.gain.setValueAtTime(0.15, now + 0.12);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start(now + 0.12);
+        osc2.stop(now + 0.7);
+      } catch (e) {
+        // Audio not allowed or error
+      }
+    }
+
+    // Queues per floor: floorQueues[floorNum] = [ Person, Person, ... ]
+    const floorQueues = {};
+    for (let f = 1; f <= NUM_FLOORS; f++) {
+      floorQueues[f] = [];
+    }
+
+    // Stats
+    const stats = {
+      waiting: 0,
+      inTransit: 0,
+      delivered: 0
+    };
+
+    // Elevators
+    const elevators = [
+      {
+        id: 1,
+        currentFloor: 1,
+        targetFloor: null,
+        state: 'IDLE', // 'IDLE', 'MOVING', 'DOORS_OPENING', 'BOARDING', 'ALIGHTING', 'DOORS_CLOSING'
+        passenger: null, // Capacity = 1
+        direction: 'none', // 'up', 'down', 'none'
+        cabinEl: null,
+        screenEl: null,
+        interiorEl: null,
+        targetAssignedPickupFloor: null
+      },
+      {
+        id: 2,
+        currentFloor: 1,
+        targetFloor: null,
+        state: 'IDLE',
+        passenger: null,
+        direction: 'none',
+        cabinEl: null,
+        screenEl: null,
+        interiorEl: null,
+        targetAssignedPickupFloor: null
+      },
+      {
+        id: 3,
+        currentFloor: 1,
+        targetFloor: null,
+        state: 'IDLE',
+        passenger: null,
+        direction: 'none',
+        cabinEl: null,
+        screenEl: null,
+        interiorEl: null,
+        targetAssignedPickupFloor: null
+      }
+    ];
+
+    // ==========================================
+    // INITIALIZATION & DOM BUILD
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      buildBuildingDOM();
+      bindElevatorElements();
+      updateStats();
+      startSimulationLoop();
+      logActivity("Elevator simulation ready.");
+    });
+
+    function buildBuildingDOM() {
+      const labelsCol = document.getElementById('floor-labels-col');
+      const waitingCol = document.getElementById('waiting-area-col');
+      const exitCol = document.getElementById('exit-area-col');
+
+      labelsCol.innerHTML = '';
+      waitingCol.innerHTML = '';
+      exitCol.innerHTML = '';
+
+      // Build from Floor 6 down to Floor 1
+      for (let f = NUM_FLOORS; f >= 1; f--) {
+        // 1. Labels
+        const labelCell = document.createElement('div');
+        labelCell.className = 'floor-label-cell';
+        labelCell.innerHTML = `
+          <span class="floor-num">${f}F</span>
+          <span class="floor-sub">${f === 1 ? 'Ground' : `Level ${f}`}</span>
+        `;
+        labelsCol.appendChild(labelCell);
+
+        // 2. Waiting Platform
+        const waitRow = document.createElement('div');
+        waitRow.className = 'floor-waiting-row';
+        waitRow.id = `floor-wait-${f}`;
+        waitRow.innerHTML = `
+          <div class="floor-walkway-line"></div>
+          <span class="queue-indicator-empty" id="empty-hint-${f}">Empty platform</span>
+          <div class="queue-container" id="queue-container-${f}"></div>
+        `;
+        waitingCol.appendChild(waitRow);
+
+        // 3. Exit Platform
+        const exitRow = document.createElement('div');
+        exitRow.className = 'floor-exit-row';
+        exitRow.id = `floor-exit-${f}`;
+        exitRow.innerHTML = `
+          <div class="floor-walkway-line"></div>
+          <span class="exit-zone-label">Exit ${f}</span>
+        `;
+        exitCol.appendChild(exitRow);
+      }
+    }
+
+    function bindElevatorElements() {
+      elevators.forEach(el => {
+        el.cabinEl = document.getElementById(`cabin-${el.id}`);
+        el.screenEl = document.getElementById(`cabin-${el.id}-screen`);
+        el.interiorEl = document.getElementById(`cabin-${el.id}-interior`);
+        updateCabinPosition(el);
+      });
+    }
+
+    // ==========================================
+    // TOOLTIP HANDLING
+    // ==========================================
+    const tooltip = document.getElementById('tooltip');
+    const ttName = document.getElementById('tt-name');
+    const ttTarget = document.getElementById('tt-target');
+    const ttStatus = document.getElementById('tt-status');
+
+    function showPersonTooltip(e, person) {
+      ttName.innerText = `Person #${person.id}`;
+      ttTarget.innerText = `Floor ${person.targetFloor}`;
+      
+      let statusText = '';
+      if (person.state === 'waiting') {
+        const queuePos = floorQueues[person.currentFloor].indexOf(person) + 1;
+        statusText = `Waiting on Floor ${person.currentFloor} (#${queuePos} in queue)`;
+      } else if (person.state === 'in_elevator') {
+        statusText = `Riding Elevator ${person.elevatorId} to Floor ${person.targetFloor}`;
+      } else if (person.state === 'arrived') {
+        statusText = `Arrived at Destination Floor ${person.targetFloor}!`;
+      }
+      ttStatus.innerText = statusText;
+
+      positionTooltip(e);
+      tooltip.classList.add('visible');
+    }
+
+    function positionTooltip(e) {
+      const pad = 12;
+      let x = e.clientX + pad;
+      let y = e.clientY + pad;
+
+      if (x + 180 > window.innerWidth) {
+        x = e.clientX - 180;
+      }
+      if (y + 90 > window.innerHeight) {
+        y = e.clientY - 90;
+      }
+
+      tooltip.style.left = `${x}px`;
+      tooltip.style.top = `${y}px`;
+    }
+
+    function hidePersonTooltip() {
+      tooltip.classList.remove('visible');
+    }
+
+    // ==========================================
+    // SPAWNING PEOPLE
+    // ==========================================
+    function createPerson(startFloor, targetFloor) {
+      const themeIndex = (personIdCounter % 7);
+      const person = {
+        id: personIdCounter++,
+        startFloor: parseInt(startFloor),
+        currentFloor: parseInt(startFloor),
+        targetFloor: parseInt(targetFloor),
+        theme: `p-theme-${themeIndex}`,
+        state: 'waiting', // 'waiting', 'in_elevator', 'arrived'
+        elevatorId: null,
+        domElement: null
+      };
+
+      // Create DOM
+      const pEl = document.createElement('div');
+      pEl.className = `person ${person.theme}`;
+      pEl.id = `person-${person.id}`;
+      pEl.innerHTML = `
+        <div class="person-head"></div>
+        <div class="person-body">
+          <span class="person-badge">${person.targetFloor}</span>
+        </div>
+        <div class="person-legs">
+          <div class="leg"></div>
+          <div class="leg"></div>
+        </div>
+      `;
+
+      // Tooltip listeners
+      pEl.addEventListener('mouseenter', (e) => showPersonTooltip(e, person));
+      pEl.addEventListener('mousemove', (e) => positionTooltip(e));
+      pEl.addEventListener('mouseleave', () => hidePersonTooltip());
+
+      person.domElement = pEl;
+
+      // Add to floor queue
+      floorQueues[person.startFloor].push(person);
+      renderFloorQueue(person.startFloor);
+
+      stats.waiting++;
+      updateStats();
+      logActivity(`Person #${person.id} spawned at Floor ${person.startFloor} → Target: Floor ${person.targetFloor}`);
+
+      return person;
+    }
+
+    function renderFloorQueue(floorNum) {
+      const container = document.getElementById(`queue-container-${floorNum}`);
+      const emptyHint = document.getElementById(`empty-hint-${floorNum}`);
+      if (!container) return;
+
+      container.innerHTML = '';
+      const queue = floorQueues[floorNum];
+
+      if (queue.length === 0) {
+        if (emptyHint) emptyHint.style.display = 'block';
+      } else {
+        if (emptyHint) emptyHint.style.display = 'none';
+        queue.forEach((p) => {
+          container.appendChild(p.domElement);
+        });
+      }
+    }
+
+    function spawnRandomPeople(count = 1) {
+      for (let i = 0; i < count; i++) {
+        const start = Math.floor(Math.random() * NUM_FLOORS) + 1;
+        let target = Math.floor(Math.random() * NUM_FLOORS) + 1;
+        while (target === start) {
+          target = Math.floor(Math.random() * NUM_FLOORS) + 1;
+        }
+        createPerson(start, target);
+      }
+    }
+
+    function spawnRushHour() {
+      // High volume traffic: 10 people across various floors
+      spawnRandomPeople(10);
+    }
+
+    function spawnCustomPeople() {
+      const start = parseInt(document.getElementById('select-start-floor').value);
+      const target = parseInt(document.getElementById('select-target-floor').value);
+      const count = parseInt(document.getElementById('input-spawn-count').value) || 1;
+
+      if (start === target) {
+        alert("Start and destination floors must be different!");
+        return;
+      }
+
+      for (let i = 0; i < count; i++) {
+        createPerson(start, target);
+      }
+    }
+
+    // ==========================================
+    // ELEVATOR CONTROLLER & DISPATCH ALGORITHM
+    // ==========================================
+    
+    function startSimulationLoop() {
+      // Run the dispatch evaluator periodically
+      setInterval(() => {
+        dispatchElevators();
+      }, 250);
+    }
+
+    function dispatchElevators() {
+      // 1. Check for idle elevators that can be dispatched
+      elevators.forEach(el => {
+        if (el.state === 'IDLE') {
+          handleIdleElevator(el);
+        }
+      });
+    }
+
+    function handleIdleElevator(el) {
+      // Case A: Is there someone waiting right on this elevator's current floor?
+      const queueOnCurrent = floorQueues[el.currentFloor];
+      const unassignedHere = getUnassignedCountOnFloor(el.currentFloor, el.id);
+
+      if (queueOnCurrent.length > 0 && unassignedHere > 0) {
+        // Immediate board!
+        startBoardingSequence(el, el.currentFloor);
+        return;
+      }
+
+      // Case B: Find the nearest floor with unassigned waiting passengers
+      let bestFloor = null;
+      let minDistance = Infinity;
+
+      for (let f = 1; f <= NUM_FLOORS; f++) {
+        const unassignedOnF = getUnassignedCountOnFloor(f, el.id);
+        if (unassignedOnF > 0) {
+          const dist = Math.abs(el.currentFloor - f);
+          if (dist < minDistance) {
+            minDistance = dist;
+            bestFloor = f;
+          }
+        }
+      }
+
+      if (bestFloor !== null) {
+        // Assign this idle elevator to travel to bestFloor
+        el.targetAssignedPickupFloor = bestFloor;
+        el.targetFloor = bestFloor;
+        el.direction = bestFloor > el.currentFloor ? 'up' : 'down';
+        el.state = 'MOVING';
+        updateElevatorUI(el);
+        logActivity(`Elevator ${el.id} dispatched to Floor ${bestFloor} for pickup.`);
+        moveElevatorToFloor(el, bestFloor, () => {
+          // Reached pickup floor!
+          startBoardingSequence(el, bestFloor);
+        });
+      }
+    }
+
+    function getUnassignedCountOnFloor(floorNum, checkingElevatorId) {
+      const waitingCount = floorQueues[floorNum].length;
+      if (waitingCount === 0) return 0;
+
+      // Count other elevators currently moving to this floor for pickup
+      let assignedElevators = 0;
+      elevators.forEach(other => {
+        if (other.id !== checkingElevatorId && other.targetAssignedPickupFloor === floorNum) {
+          assignedElevators++;
+        }
+      });
+
+      return Math.max(0, waitingCount - assignedElevators);
+    }
+
+    // ==========================================
+    // ELEVATOR MOTION & LIFECYCLE
+    // ==========================================
+    function moveElevatorToFloor(el, targetFloor, onComplete) {
+      const floorDiff = Math.abs(targetFloor - el.currentFloor);
+      // Duration scaled by speed multiplier (base: 0.9s per floor)
+      const durationMs = Math.max(300, (floorDiff * 900) / speedMultiplier);
+
+      el.cabinEl.style.transition = `bottom ${durationMs}ms cubic-bezier(0.45, 0, 0.25, 1)`;
+      el.currentFloor = targetFloor;
+      updateCabinPosition(el);
+
+      setTimeout(() => {
+        el.direction = 'none';
+        updateElevatorUI(el);
+        if (onComplete) onComplete();
+      }, durationMs);
+    }
+
+    function updateCabinPosition(el) {
+      // Bottom coordinate in px (Floor 1 is at bottom: 0px, Floor 6 is at (6-1)*86px)
+      const bottomPx = (el.currentFloor - 1) * FLOOR_HEIGHT + 6;
+      el.cabinEl.style.bottom = `${bottomPx}px`;
+      updateElevatorUI(el);
+    }
+
+    function startBoardingSequence(el, floorNum) {
+      el.targetAssignedPickupFloor = null;
+      el.state = 'DOORS_OPENING';
+      updateElevatorUI(el);
+      playChime(587.33, 880);
+
+      // Open doors
+      el.cabinEl.classList.add('doors-open');
+      const doorTime = 450 / speedMultiplier;
+
+      setTimeout(() => {
+        // BOARDING: Pick exactly 1 person from queue (first in line)
+        const queue = floorQueues[floorNum];
+        if (queue.length > 0) {
+          el.state = 'BOARDING';
+          updateElevatorUI(el);
+
+          const person = queue.shift(); // Remove 1st person
+          renderFloorQueue(floorNum);
+
+          // Update person state
+          person.state = 'in_elevator';
+          person.elevatorId = el.id;
+          el.passenger = person;
+
+          // Put person DOM inside elevator cabin interior
+          el.interiorEl.appendChild(person.domElement);
+
+          stats.waiting--;
+          stats.inTransit++;
+          updateStats();
+
+          logActivity(`Person #${person.id} boarded Elevator ${el.id} (Heading to Floor ${person.targetFloor})`);
+
+          // Hold doors open for boarding
+          const boardTime = 550 / speedMultiplier;
+          setTimeout(() => {
+            // Close Doors
+            el.state = 'DOORS_CLOSING';
+            updateElevatorUI(el);
+            el.cabinEl.classList.remove('doors-open');
+
+            setTimeout(() => {
+              // Now move to the passenger's destination!
+              el.state = 'MOVING';
+              el.targetFloor = person.targetFloor;
+              el.direction = el.targetFloor > el.currentFloor ? 'up' : 'down';
+              updateElevatorUI(el);
+
+              moveElevatorToFloor(el, person.targetFloor, () => {
+                startAlightingSequence(el, person.targetFloor);
+              });
+            }, doorTime);
+          }, boardTime);
+
+        } else {
+          // No one was there (rare edge case), close doors and become idle
+          el.state = 'DOORS_CLOSING';
+          updateElevatorUI(el);
+          el.cabinEl.classList.remove('doors-open');
+          setTimeout(() => {
+            el.state = 'IDLE';
+            updateElevatorUI(el);
+          }, doorTime);
+        }
+      }, doorTime);
+    }
+
+    function startAlightingSequence(el, floorNum) {
+      el.state = 'DOORS_OPENING';
+      updateElevatorUI(el);
+      playChime(880, 1174.66); // Higher happy chime for arrival
+
+      el.cabinEl.classList.add('doors-open');
+      const doorTime = 450 / speedMultiplier;
+
+      setTimeout(() => {
+        el.state = 'ALIGHTING';
+        updateElevatorUI(el);
+
+        const person = el.passenger;
+        if (person) {
+          el.passenger = null;
+          person.state = 'arrived';
+
+          // Move person to Exit walkway on this floor
+          const exitRow = document.getElementById(`floor-exit-${floorNum}`);
+          if (exitRow) {
+            exitRow.appendChild(person.domElement);
+            person.domElement.classList.add('exiting');
+
+            // Add delivered check icon
+            const check = document.createElement('div');
+            check.className = 'delivered-check';
+            check.innerText = '✓';
+            person.domElement.appendChild(check);
+
+            // Remove person element after exit animation
+            setTimeout(() => {
+              if (person.domElement && person.domElement.parentNode) {
+                person.domElement.parentNode.removeChild(person.domElement);
+              }
+            }, 1200 / speedMultiplier);
+          }
+
+          stats.inTransit--;
+          stats.delivered++;
+          updateStats();
+          logActivity(`Person #${person.id} reached destination Floor ${floorNum}!`);
+        }
+
+        const alightTime = 500 / speedMultiplier;
+        setTimeout(() => {
+          // Check if there is someone waiting on this current floor to board immediately!
+          const queueHere = floorQueues[floorNum];
+          const unassignedHere = getUnassignedCountOnFloor(floorNum, el.id);
+
+          if (queueHere.length > 0 && unassignedHere > 0) {
+            // Keep doors open and board next person!
+            startBoardingSequence(el, floorNum);
+          } else {
+            // Close doors
+            el.state = 'DOORS_CLOSING';
+            updateElevatorUI(el);
+            el.cabinEl.classList.remove('doors-open');
+
+            setTimeout(() => {
+              el.state = 'IDLE';
+              el.targetFloor = null;
+              el.direction = 'none';
+              updateElevatorUI(el);
+            }, doorTime);
+          }
+        }, alightTime);
+      }, doorTime);
+    }
+
+    // ==========================================
+    // UI & TELEMETRY UPDATES
+    // ==========================================
+    function updateElevatorUI(el) {
+      // 1. Cabin top display screen
+      let dirSymbol = '●';
+      if (el.direction === 'up') dirSymbol = '▲';
+      if (el.direction === 'down') dirSymbol = '▼';
+
+      if (el.screenEl) {
+        el.screenEl.innerHTML = `${dirSymbol} ${el.currentFloor}`;
+      }
+
+      // 2. Left panel mini status card
+      const floorBadge = document.getElementById(`e${el.id}-floor`);
+      const stateTag = document.getElementById(`e${el.id}-state`);
+
+      if (floorBadge) {
+        floorBadge.innerText = `L${el.currentFloor} ${dirSymbol}`;
+      }
+
+      if (stateTag) {
+        stateTag.className = 'el-state-tag';
+        let text = el.state;
+
+        if (el.state === 'IDLE') {
+          text = 'IDLE';
+        } else if (el.state === 'MOVING') {
+          stateTag.classList.add('moving');
+          text = `TO L${el.targetFloor}`;
+        } else if (el.state === 'BOARDING' || el.state === 'DOORS_OPENING') {
+          stateTag.classList.add('boarding');
+          text = 'BOARDING';
+        } else if (el.state === 'ALIGHTING') {
+          stateTag.classList.add('boarding');
+          text = 'ARRIVED';
+        }
+
+        if (el.passenger) {
+          text += ` [P#${el.passenger.id}→${el.passenger.targetFloor}]`;
+          stateTag.classList.add('occupied');
+        }
+
+        stateTag.innerText = text;
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('stat-waiting').innerText = stats.waiting;
+      document.getElementById('stat-transit').innerText = stats.inTransit;
+      document.getElementById('stat-delivered').innerText = stats.delivered;
+    }
+
+    function logActivity(text) {
+      const feed = document.getElementById('activity-feed');
+      if (!feed) return;
+
+      const now = new Date();
+      const timeStr = now.toTimeString().split(' ')[0].substring(3, 8); // MM:SS
+
+      const item = document.createElement('div');
+      item.className = 'feed-item';
+      item.innerHTML = `<span class="feed-time">${timeStr}</span> ${text}`;
+
+      feed.insertBefore(item, feed.firstChild);
+
+      // Keep only top 40 log items
+      while (feed.children.length > 40) {
+        feed.removeChild(feed.lastChild);
+      }
+    }
+
+    // ==========================================
+    // CONTROLS HANDLERS
+    // ==========================================
+    function setSpeed(spd, btn) {
+      speedMultiplier = spd;
+      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      logActivity(`Simulation speed set to ${spd}x`);
+    }
+
+    function toggleAutoSpawn(enabled) {
+      if (enabled) {
+        autoSpawnInterval = setInterval(() => {
+          spawnRandomPeople(1);
+        }, 3200 / speedMultiplier);
+        logActivity("Auto traffic generator enabled (random spawn every ~3s).");
+      } else {
+        if (autoSpawnInterval) clearInterval(autoSpawnInterval);
+        autoSpawnInterval = null;
+        logActivity("Auto traffic generator disabled.");
+      }
+    }
+
+    function resetSimulation() {
+      // Clear queues
+      for (let f = 1; f <= NUM_FLOORS; f++) {
+        floorQueues[f] = [];
+        renderFloorQueue(f);
+      }
+
+      // Reset stats
+      stats.waiting = 0;
+      stats.inTransit = 0;
+      stats.delivered = 0;
+      updateStats();
+
+      // Reset elevators
+      elevators.forEach(el => {
+        el.currentFloor = 1;
+        el.targetFloor = null;
+        el.targetAssignedPickupFloor = null;
+        el.state = 'IDLE';
+        el.direction = 'none';
+        el.passenger = null;
+        if (el.interiorEl) el.interiorEl.innerHTML = '';
+        if (el.cabinEl) {
+          el.cabinEl.classList.remove('doors-open');
+          updateCabinPosition(el);
+        }
+        updateElevatorUI(el);
+      });
+
+      // Clear exit areas
+      for (let f = 1; f <= NUM_FLOORS; f++) {
+        const exitRow = document.getElementById(`floor-exit-${f}`);
+        if (exitRow) {
+          const exitingPeople = exitRow.querySelectorAll('.person');
+          exitingPeople.forEach(p => p.remove());
+        }
+      }
+
+      logActivity("Simulation reset. All elevators at Ground Floor.");
+    }
+  </script>
+</body>
+</html>

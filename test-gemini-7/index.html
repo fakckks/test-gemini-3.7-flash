@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive 3D Contact Lens Case</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle at 50% 30%, #f0f4f8 0%, #d9e2ec 60%, #bcccdc 100%);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #102a43;
+    }
+
+    #webgl-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      outline: none;
+    }
+
+    /* UI Header */
+    .header {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0077cc;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+      margin-bottom: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    .brand-dot {
+      width: 6px;
+      height: 6px;
+      background: #0088ff;
+      border-radius: 50%;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    p.subtitle {
+      font-size: 13px;
+      color: #627d98;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+
+    /* Status Badges */
+    .status-panel {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .cap-status-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      border-radius: 14px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 10px 25px -5px rgba(16, 42, 67, 0.06);
+    }
+
+    .cap-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: white;
+    }
+
+    .cap-icon.left {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      box-shadow: 0 4px 10px rgba(14, 165, 233, 0.3);
+    }
+
+    .cap-icon.right {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+    }
+
+    .cap-meta {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cap-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #829ab1;
+      letter-spacing: 0.05em;
+    }
+
+    .cap-state {
+      font-size: 13px;
+      font-weight: 700;
+      color: #102a43;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .state-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      transition: background 0.3s ease;
+    }
+
+    .state-indicator.open {
+      background: #10b981;
+    }
+
+    /* Floating Interactive Hint */
+    .interaction-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, calc(-50% + 140px));
+      z-index: 10;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(10px);
+      color: #f8fafc;
+      padding: 8px 18px;
+      border-radius: 30px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+      transition: opacity 0.5s ease;
+    }
+
+    .interaction-hint svg {
+      animation: pulse 1.8s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.2); opacity: 1; }
+    }
+
+    /* Controls Dock at Bottom */
+    .dock-container {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: min(92%, 640px);
+    }
+
+    .glass-dock {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.12),
+                  0 0 0 1px rgba(0, 0, 0, 0.03);
+      padding: 8px 12px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      justify-content: space-between;
+      overflow-x: auto;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      appearance: none;
+      background: #f1f5f9;
+      border: 1px solid rgba(0, 0, 0, 0.04);
+      color: #334e68;
+      padding: 9px 15px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: white;
+      border: none;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+
+    .btn.primary:hover {
+      background: linear-gradient(135deg, #0369a1, #075985);
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+    }
+
+    .btn.active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 24px;
+      background: #cbd5e1;
+      margin: 0 4px;
+    }
+
+    /* Color Scheme Selector */
+    .color-swatches {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .swatch.selected {
+      box-shadow: 0 0 0 2px #0284c7, 0 3px 8px rgba(0, 0, 0, 0.2);
+      transform: scale(1.12);
+    }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+      .header { top: 16px; left: 16px; }
+      h1 { font-size: 20px; }
+      .status-panel { top: auto; bottom: 84px; right: 16px; flex-direction: column; }
+      .dock-container { bottom: 16px; width: 95%; }
+      .glass-dock { flex-wrap: wrap; justify-content: center; gap: 6px; }
+      .interaction-hint { transform: translate(-50%, calc(-50% + 110px)); font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- WebGL Viewport Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Title & Description Header -->
+  <div class="header">
+    <div class="brand-tag">
+      <span class="brand-dot"></span>
+      OptiCare 3D Studio
+    </div>
+    <h1>Contact Lens Case</h1>
+    <p class="subtitle">Click on L or R caps to unscrew and open</p>
+  </div>
+
+  <!-- Realtime Cap Status Indicator -->
+  <div class="status-panel">
+    <div class="cap-status-card" id="card-left">
+      <div class="cap-icon left">L</div>
+      <div class="cap-meta">
+        <span class="cap-label">Left Chamber</span>
+        <span class="cap-state">
+          <span class="state-indicator" id="ind-left"></span>
+          <span id="text-left">Closed</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="cap-status-card" id="card-right">
+      <div class="cap-icon right">R</div>
+      <div class="cap-meta">
+        <span class="cap-label">Right Chamber</span>
+        <span class="cap-state">
+          <span class="state-indicator" id="ind-right"></span>
+          <span id="text-right">Closed</span>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Floating Interaction Helper -->
+  <div class="interaction-hint" id="interaction-hint">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <circle cx="12" cy="12" r="3"></circle>
+    </svg>
+    Click anywhere on the caps or use controls below
+  </div>
+
+  <!-- Bottom Glass Dock Controls -->
+  <div class="dock-container">
+    <div class="glass-dock">
+      <div class="dock-group">
+        <button class="btn primary" id="btn-toggle-both">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          </svg>
+          Open Both
+        </button>
+        <button class="btn" id="btn-toggle-left">Toggle Left (L)</button>
+        <button class="btn" id="btn-toggle-right">Toggle Right (R)</button>
+      </div>
+
+      <div class="dock-divider"></div>
+
+      <div class="dock-group">
+        <button class="btn" id="btn-toggle-fluid" title="Toggle Saline Solution">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+          </svg>
+          Solution: On
+        </button>
+        <button class="btn" id="btn-reset-cam" title="Reset Camera View">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          Reset View
+        </button>
+      </div>
+
+      <div class="dock-divider"></div>
+
+      <!-- Color Palette Themes -->
+      <div class="color-swatches" title="Choose Case Style">
+        <div class="swatch selected" style="background: linear-gradient(135deg, #0ea5e9, #10b981);" data-theme="medical" title="Clinical Duo (Teal / Emerald)"></div>
+        <div class="swatch" style="background: linear-gradient(135deg, #6366f1, #ec4899);" data-theme="berry" title="Berry Violet & Rose"></div>
+        <div class="swatch" style="background: linear-gradient(135deg, #334155, #64748b);" data-theme="matte-slate" title="Matte Titanium Slate"></div>
+        <div class="swatch" style="background: linear-gradient(135deg, #f59e0b, #0284c7);" data-theme="sun-sky" title="Amber & Sky"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js + GSAP + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <script>
+    /* ==========================================================================
+       1. SYNTHESIZED SOUND EFFECTS (Web Audio API)
+       ========================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+      }
+      playUnscrew() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        
+        // Realistic friction ratchet / screw squeak + pop
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.35);
+
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+      playScrewTight() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.18);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+    }
+    const sfx = new SoundFX();
+
+    /* ==========================================================================
+       2. PROCEDURAL HIGH-RESOLUTION TEXTURE BUILDERS
+       ========================================================================== */
+    function createCapTexture(letter, themeConfig, isNormalMap = false) {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size * 0.46;
+
+      if (isNormalMap) {
+        // Flat normal base (128, 128, 255)
+        ctx.fillStyle = '#8080ff';
+        ctx.fillRect(0, 0, size, size);
+
+        // Concentric tactile ridges bump
+        for (let r = radius; r > radius * 0.65; r -= 14) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.strokeStyle = '#9090ff';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        // Letter Normal Map Relief Effect
+        ctx.font = '900 380px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = '#6060ff';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#9999ff';
+        ctx.fillText(letter, cx, cy);
+      } else {
+        // Diffuse Map
+        // Base Cap Top Radial Gradient
+        const grad = ctx.createRadialGradient(cx, cy, 50, cx, cy, radius);
+        grad.addColorStop(0, themeConfig.capTopColor);
+        grad.addColorStop(0.85, themeConfig.capBaseColor);
+        grad.addColorStop(1, themeConfig.capRimColor);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Concentric Grip Rings on Top Surface
+        for (let r = radius - 8; r > radius * 0.72; r -= 18) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Outer Chamfer Bevel Ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.68, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // Inner circular badge backdrop
+        const badgeGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radius * 0.65);
+        badgeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+        badgeGrad.addColorStop(1, 'rgba(0, 0, 0, 0.08)');
+        ctx.fillStyle = badgeGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pronounced Bold 3D Embossed Letter 'L' or 'R'
+        ctx.font = '900 360px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 1. Deep Shadow under letter
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.fillText(letter, cx, cy + 6);
+
+        // 2. Crisp Light Highlight Rim (Embossed look)
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.strokeText(letter, cx, cy - 2);
+
+        // 3. Main Letter Face
+        const letterGrad = ctx.createLinearGradient(cx, cy - 180, cx, cy + 180);
+        letterGrad.addColorStop(0, '#ffffff');
+        letterGrad.addColorStop(0.7, '#f0f9ff');
+        letterGrad.addColorStop(1, '#dbeafe');
+
+        ctx.fillStyle = letterGrad;
+        ctx.fillText(letter, cx, cy);
+
+        // 4. Subtle Inner Inset Line
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+        ctx.strokeText(letter, cx, cy);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.anisotropy = 8;
+      texture.generateMipmaps = true;
+      return texture;
+    }
+
+    // Procedural knurl pattern for ribbed screw cap sides
+    function createKnurlNormalMap() {
+      const w = 512;
+      const h = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#8080ff';
+      ctx.fillRect(0, 0, w, h);
+
+      const ribs = 48;
+      const ribW = w / ribs;
+
+      for (let i = 0; i < ribs; i++) {
+        const x = i * ribW;
+        const grad = ctx.createLinearGradient(x, 0, x + ribW, 0);
+        grad.addColorStop(0, '#6060ff');
+        grad.addColorStop(0.5, '#a0a0ff');
+        grad.addColorStop(1, '#6060ff');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + 1, 0, ribW - 2, h);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 1);
+      return tex;
+    }
+
+    /* ==========================================================================
+       3. THEME CONFIGURATIONS
+       ========================================================================== */
+    const THEMES = {
+      medical: {
+        bodyColor: 0xf8fafc,
+        bodyRoughness: 0.28,
+        left: {
+          capTopColor: '#38bdf8',
+          capBaseColor: '#0284c7',
+          capRimColor: '#0369a1',
+          matColor: 0x0284c7,
+          iconGrad: 'linear-gradient(135deg, #38bdf8, #0284c7)'
+        },
+        right: {
+          capTopColor: '#34d399',
+          capBaseColor: '#059669',
+          capRimColor: '#047857',
+          matColor: 0x059669,
+          iconGrad: 'linear-gradient(135deg, #34d399, #059669)'
+        }
+      },
+      berry: {
+        bodyColor: 0xffffff,
+        bodyRoughness: 0.25,
+        left: {
+          capTopColor: '#818cf8',
+          capBaseColor: '#4f46e5',
+          capRimColor: '#3730a3',
+          matColor: 0x4f46e5,
+          iconGrad: 'linear-gradient(135deg, #818cf8, #4f46e5)'
+        },
+        right: {
+          capTopColor: '#f472b6',
+          capBaseColor: '#db2777',
+          capRimColor: '#9d174d',
+          matColor: 0xdb2777,
+          iconGrad: 'linear-gradient(135deg, #f472b6, #db2777)'
+        }
+      },
+      'matte-slate': {
+        bodyColor: 0x1e293b,
+        bodyRoughness: 0.35,
+        left: {
+          capTopColor: '#64748b',
+          capBaseColor: '#334155',
+          capRimColor: '#1e293b',
+          matColor: 0x334155,
+          iconGrad: 'linear-gradient(135deg, #64748b, #334155)'
+        },
+        right: {
+          capTopColor: '#94a3b8',
+          capBaseColor: '#475569',
+          capRimColor: '#334155',
+          matColor: 0x475569,
+          iconGrad: 'linear-gradient(135deg, #94a3b8, #475569)'
+        }
+      },
+      'sun-sky': {
+        bodyColor: 0xfafafa,
+        bodyRoughness: 0.25,
+        left: {
+          capTopColor: '#fbbf24',
+          capBaseColor: '#d97706',
+          capRimColor: '#b45309',
+          matColor: 0xd97706,
+          iconGrad: 'linear-gradient(135deg, #fbbf24, #d97706)'
+        },
+        right: {
+          capTopColor: '#38bdf8',
+          capBaseColor: '#0284c7',
+          capRimColor: '#0369a1',
+          matColor: 0x0284c7,
+          iconGrad: 'linear-gradient(135deg, #38bdf8, #0284c7)'
+        }
+      }
+    };
+
+    let currentThemeKey = 'medical';
+
+    /* ==========================================================================
+       4. SCENE SETUP & THREE.JS ENGINE
+       ========================================================================== */
+    const canvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    const scene = new THREE.Scene();
+
+    // Camera setup with soft natural perspective
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+    const initialCamPos = new THREE.Vector3(0, 14, 15);
+    camera.position.copy(initialCamPos);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05; // Prevent camera from going under ground
+    controls.minDistance = 6;
+    controls.maxDistance = 32;
+    controls.target.set(0, 0, 0);
+
+    /* ==========================================================================
+       5. STUDIO LIGHTING & GROUND
+       ========================================================================== */
+    // Soft Ambient Light
+    const ambLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambLight);
+
+    // Key Directional Light (Crisp shadows)
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    keyLight.position.set(12, 18, 14);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 40;
+    const d = 10;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0003;
+    keyLight.shadow.radius = 2.5;
+    scene.add(keyLight);
+
+    // Fill Light (Soft cool fill)
+    const fillLight = new THREE.DirectionalLight(0xd9e8f5, 0.7);
+    fillLight.position.set(-14, 12, -8);
+    scene.add(fillLight);
+
+    // Rim / Edge Specular Light
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    rimLight.position.set(0, 8, -16);
+    scene.add(rimLight);
+
+    // Ground Studio Pedestal & Shadow Plane
+    const groundGeo = new THREE.PlaneGeometry(80, 80);
+    const groundMat = new THREE.ShadowMaterial({ opacity: 0.15 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.01;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Subtle Circular Pedestal Plate
+    const pedestalGeo = new THREE.CylinderGeometry(11, 11.5, 0.15, 64);
+    const pedestalMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.4,
+      metalness: 0.05
+    });
+    const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+    pedestal.position.y = -0.08;
+    pedestal.receiveShadow = true;
+    scene.add(pedestal);
+
+    /* ==========================================================================
+       6. CONTACT LENS CASE 3D MODEL ARCHITECTURE
+       ========================================================================== */
+    const caseGroup = new THREE.Group();
+    scene.add(caseGroup);
+
+    const WELL_OFFSET = 2.65; // Distance between left and right chamber centers
+    const knurlNormalMap = createKnurlNormalMap();
+
+    // Base Tray Materials
+    const basePlasticMat = new THREE.MeshPhysicalMaterial({
+      color: THEMES.medical.bodyColor,
+      roughness: 0.28,
+      metalness: 0.02,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.2,
+      reflectivity: 0.5
+    });
+
+    const innerWellMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf1f5f9,
+      roughness: 0.15,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.1
+    });
+
+    /* --- 6A. Base Tray Geometry (Figure-8 connected Chambers) --- */
+    function buildBaseTray() {
+      const trayGroup = new THREE.Group();
+
+      // Left & Right Well Outer Cylinders
+      const outerRadius = 2.35;
+      const wellHeight = 1.35;
+      const chamberGeo = new THREE.CylinderGeometry(outerRadius, outerRadius * 0.96, wellHeight, 48);
+
+      const leftChamber = new THREE.Mesh(chamberGeo, basePlasticMat);
+      leftChamber.position.set(-WELL_OFFSET, wellHeight / 2, 0);
+      leftChamber.castShadow = true;
+      leftChamber.receiveShadow = true;
+      trayGroup.add(leftChamber);
+
+      const rightChamber = new THREE.Mesh(chamberGeo, basePlasticMat);
+      rightChamber.position.set(WELL_OFFSET, wellHeight / 2, 0);
+      rightChamber.castShadow = true;
+      rightChamber.receiveShadow = true;
+      trayGroup.add(rightChamber);
+
+      // Connecting Bridge Body between chambers
+      const bridgeGeo = new THREE.BoxGeometry(WELL_OFFSET * 1.8, wellHeight * 0.85, 2.2);
+      const bridge = new THREE.Mesh(bridgeGeo, basePlasticMat);
+      bridge.position.set(0, wellHeight * 0.45, 0);
+      bridge.castShadow = true;
+      bridge.receiveShadow = true;
+      trayGroup.add(bridge);
+
+      // Smooth Bridge Side Fillets (Cylindrical smooth curves on top and bottom of bridge)
+      const filletGeo = new THREE.CylinderGeometry(1.1, 1.1, WELL_OFFSET * 1.8, 32);
+      const filletFront = new THREE.Mesh(filletGeo, basePlasticMat);
+      filletFront.rotation.z = Math.PI / 2;
+      filletFront.position.set(0, wellHeight * 0.45, 1.05);
+      filletFront.castShadow = true;
+      trayGroup.add(filletFront);
+
+      const filletBack = new THREE.Mesh(filletGeo, basePlasticMat);
+      filletBack.rotation.z = Math.PI / 2;
+      filletBack.position.set(0, wellHeight * 0.45, -1.05);
+      filletBack.castShadow = true;
+      trayGroup.add(filletBack);
+
+      // Inner Concave Wells (where solution and lens sit)
+      const innerRadius = 1.95;
+      const innerDepth = 1.05;
+      const innerWellGeo = new THREE.CylinderGeometry(innerRadius, innerRadius * 0.85, innerDepth, 48, 1, true);
+
+      // Left Inner Well
+      const leftInner = new THREE.Mesh(innerWellGeo, innerWellMat);
+      leftInner.position.set(-WELL_OFFSET, wellHeight - innerDepth / 2 + 0.02, 0);
+      trayGroup.add(leftInner);
+
+      // Left Well Concave Bottom (Sphere slice)
+      const bowlGeo = new THREE.SphereGeometry(innerRadius * 0.88, 32, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+      const leftBowl = new THREE.Mesh(bowlGeo, innerWellMat);
+      leftBowl.position.set(-WELL_OFFSET, wellHeight - innerDepth + 0.05, 0);
+      trayGroup.add(leftBowl);
+
+      // Right Inner Well
+      const rightInner = new THREE.Mesh(innerWellGeo, innerWellMat);
+      rightInner.position.set(WELL_OFFSET, wellHeight - innerDepth / 2 + 0.02, 0);
+      trayGroup.add(rightInner);
+
+      const rightBowl = new THREE.Mesh(bowlGeo, innerWellMat);
+      rightBowl.position.set(WELL_OFFSET, wellHeight - innerDepth + 0.05, 0);
+      trayGroup.add(rightBowl);
+
+      // Thread Ridges on Upper Lip of Wells
+      const threadGeo = new THREE.TorusGeometry(outerRadius * 0.98, 0.05, 16, 48);
+      const threadMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+
+      [-WELL_OFFSET, WELL_OFFSET].forEach(xPos => {
+        const thread1 = new THREE.Mesh(threadGeo, threadMat);
+        thread1.rotation.x = Math.PI / 2;
+        thread1.position.set(xPos, wellHeight - 0.12, 0);
+        trayGroup.add(thread1);
+
+        const thread2 = new THREE.Mesh(threadGeo, threadMat);
+        thread2.rotation.x = Math.PI / 2;
+        thread2.position.set(xPos, wellHeight - 0.28, 0);
+        trayGroup.add(thread2);
+      });
+
+      return trayGroup;
+    }
+
+    const baseTray = buildBaseTray();
+    caseGroup.add(baseTray);
+
+    /* --- 6B. Hydrogel Contact Lenses & Saline Solution --- */
+    const fluidGroup = new THREE.Group();
+    const lensGroup = new THREE.Group();
+    caseGroup.add(fluidGroup);
+    caseGroup.add(lensGroup);
+
+    // Saline Solution Material
+    const fluidMat = new THREE.MeshPhysicalMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.65,
+      roughness: 0.05,
+      metalness: 0.0,
+      transmission: 0.85,
+      ior: 1.333, // Water Refractive Index
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05
+    });
+
+    const fluidGeo = new THREE.CylinderGeometry(1.88, 1.7, 0.65, 32);
+
+    const leftFluid = new THREE.Mesh(fluidGeo, fluidMat);
+    leftFluid.position.set(-WELL_OFFSET, 0.72, 0);
+    fluidGroup.add(leftFluid);
+
+    const rightFluid = new THREE.Mesh(fluidGeo, fluidMat);
+    rightFluid.position.set(WELL_OFFSET, 0.72, 0);
+    fluidGroup.add(rightFluid);
+
+    // Contact Lens Material (Clear Translucent Hydrogel with soft blue rim tint)
+    const lensMat = new THREE.MeshPhysicalMaterial({
+      color: 0x60a5fa,
+      transparent: true,
+      opacity: 0.6,
+      roughness: 0.08,
+      metalness: 0.0,
+      transmission: 0.92,
+      ior: 1.42, // Hydrogel lens refractive index
+      clearcoat: 1.0,
+      side: THREE.DoubleSide
+    });
+
+    // Realistic Contact Lens Geometry (Curved parabolic dome with smooth rounded rim)
+    const lensGeo = new THREE.SphereGeometry(1.15, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.42);
+
+    const leftLens = new THREE.Mesh(lensGeo, lensMat);
+    leftLens.rotation.x = Math.PI; // Concave resting upward in solution
+    leftLens.position.set(-WELL_OFFSET, 0.76, 0);
+    lensGroup.add(leftLens);
+
+    const rightLens = new THREE.Mesh(lensGeo, lensMat);
+    rightLens.rotation.x = Math.PI;
+    rightLens.position.set(WELL_OFFSET, 0.76, 0);
+    lensGroup.add(rightLens);
+
+    /* --- 6C. Screw Caps with Pronounced L and R Markings --- */
+    // Build single detailed cap with knurled side grip, embossed top, and inner thread lip
+    function buildCap(letter, themeConfig) {
+      const capRoot = new THREE.Group();
+
+      const capRadius = 2.45;
+      const capHeight = 0.95;
+
+      // Cap Top Disk with High-Res Procedural Diffuse & Normal Maps
+      const topDiskGeo = new THREE.CircleGeometry(capRadius, 64);
+      const diffuseMap = createCapTexture(letter, themeConfig, false);
+      const normalMap = createCapTexture(letter, themeConfig, true);
+
+      const capTopMat = new THREE.MeshStandardMaterial({
+        map: diffuseMap,
+        normalMap: normalMap,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughness: 0.25,
+        metalness: 0.05,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      });
+
+      const topDisk = new THREE.Mesh(topDiskGeo, capTopMat);
+      topDisk.rotation.x = -Math.PI / 2;
+      topDisk.position.y = capHeight;
+      topDisk.castShadow = true;
+      capRoot.add(topDisk);
+
+      // Cap Cylinder Side Shell with Tactile Grip Grooves
+      const sideGeo = new THREE.CylinderGeometry(capRadius, capRadius, capHeight, 64, 1, true);
+      const sideMat = new THREE.MeshStandardMaterial({
+        color: themeConfig.matColor,
+        normalMap: knurlNormalMap,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughness: 0.35,
+        metalness: 0.05
+      });
+      const sideMesh = new THREE.Mesh(sideGeo, sideMat);
+      sideMesh.position.y = capHeight / 2;
+      sideMesh.castShadow = true;
+      sideMesh.receiveShadow = true;
+      capRoot.add(sideMesh);
+
+      // Cap Beveled Top Rim Ring (Smooth transition from side to top)
+      const rimTorusGeo = new THREE.TorusGeometry(capRadius - 0.06, 0.06, 16, 64);
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: themeConfig.matColor,
+        roughness: 0.22
+      });
+      const rimMesh = new THREE.Mesh(rimTorusGeo, rimMat);
+      rimMesh.rotation.x = Math.PI / 2;
+      rimMesh.position.y = capHeight;
+      capRoot.add(rimMesh);
+
+      // Inner Lip / Seal
+      const innerLipGeo = new THREE.CylinderGeometry(capRadius * 0.92, capRadius * 0.92, 0.2, 32, 1, true);
+      const innerLipMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+      const innerLip = new THREE.Mesh(innerLipGeo, innerLipMat);
+      innerLip.position.y = 0.1;
+      capRoot.add(innerLip);
+
+      // Hitbox invisible mesh for seamless raycast clicking
+      const hitBoxGeo = new THREE.CylinderGeometry(capRadius * 1.05, capRadius * 1.05, capHeight * 1.3, 24);
+      const hitBoxMat = new THREE.MeshBasicMaterial({ visible: false });
+      const hitBox = new THREE.Mesh(hitBoxGeo, hitBoxMat);
+      hitBox.position.y = capHeight / 2;
+      hitBox.userData = { isCapHitbox: true, letter: letter };
+      capRoot.add(hitBox);
+
+      return {
+        root: capRoot,
+        topMat: capTopMat,
+        sideMat: sideMat,
+        rimMat: rimMat,
+        letter: letter
+      };
+    }
+
+    const leftCapObj = buildCap('L', THEMES.medical.left);
+    leftCapObj.root.position.set(-WELL_OFFSET, 1.32, 0);
+    caseGroup.add(leftCapObj.root);
+
+    const rightCapObj = buildCap('R', THEMES.medical.right);
+    rightCapObj.root.position.set(WELL_OFFSET, 1.32, 0);
+    caseGroup.add(rightCapObj.root);
+
+    /* ==========================================================================
+       7. ANIMATION ENGINE & CAP OPEN/CLOSE LOGIC
+       ========================================================================== */
+    const CAP_STATE = {
+      L: {
+        isOpen: false,
+        isAnimating: false,
+        closedPos: new THREE.Vector3(-WELL_OFFSET, 1.32, 0),
+        closedRot: new THREE.Euler(0, 0, 0),
+        openPos: new THREE.Vector3(-WELL_OFFSET - 0.4, 2.3, -3.2),
+        openRot: new THREE.Euler(-Math.PI * 0.35, 0, -0.15),
+        obj: leftCapObj,
+        statusTextId: 'text-left',
+        statusIndId: 'ind-left'
+      },
+      R: {
+        isOpen: false,
+        isAnimating: false,
+        closedPos: new THREE.Vector3(WELL_OFFSET, 1.32, 0),
+        closedRot: new THREE.Euler(0, 0, 0),
+        openPos: new THREE.Vector3(WELL_OFFSET + 0.4, 2.3, -3.2),
+        openRot: new THREE.Euler(-Math.PI * 0.35, 0, 0.15),
+        obj: rightCapObj,
+        statusTextId: 'text-right',
+        statusIndId: 'ind-right'
+      }
+    };
+
+    function toggleCap(side) {
+      const cap = CAP_STATE[side];
+      if (cap.isAnimating) return;
+
+      cap.isAnimating = true;
+      const targetState = !cap.isOpen;
+
+      // Hide interaction hint on first user click
+      const hintEl = document.getElementById('interaction-hint');
+      if (hintEl) {
+        hintEl.style.opacity = '0';
+        setTimeout(() => hintEl.remove(), 600);
+      }
+
+      if (targetState) {
+        // --- OPEN ANIMATION SEQUENCE ---
+        // Phase 1: Realistic Unscrew (Rotate Y 720 deg while rising vertically)
+        // Phase 2: Glide backward and tilt to rest behind the well
+        sfx.playUnscrew();
+
+        const tl = gsap.timeline({
+          onComplete: () => {
+            cap.isOpen = true;
+            cap.isAnimating = false;
+            updateStatusUI(side, true);
+          }
+        });
+
+        // Step 1: Unscrew & Lift Up
+        tl.to(cap.obj.root.position, {
+          y: 3.2,
+          duration: 0.45,
+          ease: 'power2.out'
+        }, 0);
+
+        tl.to(cap.obj.root.rotation, {
+          y: cap.obj.root.rotation.y + Math.PI * 3,
+          duration: 0.45,
+          ease: 'power1.inOut'
+        }, 0);
+
+        // Step 2: Move back & tilt down naturally
+        tl.to(cap.obj.root.position, {
+          x: cap.openPos.x,
+          y: cap.openPos.y,
+          z: cap.openPos.z,
+          duration: 0.55,
+          ease: 'back.out(1.4)'
+        }, 0.4);
+
+        tl.to(cap.obj.root.rotation, {
+          x: cap.openRot.x,
+          z: cap.openRot.z,
+          duration: 0.55,
+          ease: 'power2.out'
+        }, 0.4);
+
+      } else {
+        // --- CLOSE ANIMATION SEQUENCE ---
+        // Step 1: Rise up and re-center over the well
+        // Step 2: Screw down tightly into locked position
+        const tl = gsap.timeline({
+          onComplete: () => {
+            cap.isOpen = false;
+            cap.isAnimating = false;
+            sfx.playScrewTight();
+            updateStatusUI(side, false);
+          }
+        });
+
+        tl.to(cap.obj.root.position, {
+          x: cap.closedPos.x,
+          y: 3.2,
+          z: cap.closedPos.z,
+          duration: 0.45,
+          ease: 'power2.inOut'
+        }, 0);
+
+        tl.to(cap.obj.root.rotation, {
+          x: 0,
+          z: 0,
+          duration: 0.4,
+          ease: 'power2.inOut'
+        }, 0);
+
+        // Step 2: Screw down into place
+        tl.to(cap.obj.root.position, {
+          y: cap.closedPos.y,
+          duration: 0.45,
+          ease: 'power2.in'
+        }, 0.4);
+
+        tl.to(cap.obj.root.rotation, {
+          y: cap.obj.root.rotation.y - Math.PI * 3,
+          duration: 0.45,
+          ease: 'power1.inOut'
+        }, 0.4);
+      }
+    }
+
+    function updateStatusUI(side, isOpen) {
+      const textEl = document.getElementById(CAP_STATE[side].statusTextId);
+      const indEl = document.getElementById(CAP_STATE[side].statusIndId);
+      if (textEl && indEl) {
+        textEl.textContent = isOpen ? 'Open' : 'Closed';
+        if (isOpen) {
+          indEl.classList.add('open');
+        } else {
+          indEl.classList.remove('open');
+        }
+      }
+
+      // Update toggle both button text
+      const bothOpen = CAP_STATE.L.isOpen && CAP_STATE.R.isOpen;
+      const btnBoth = document.getElementById('btn-toggle-both');
+      if (btnBoth) {
+        btnBoth.innerHTML = bothOpen 
+          ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Close Both`
+          : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 11V7a5 5 0 0 1 10 0v4"></path><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect></svg> Open Both`;
+      }
+    }
+
+    /* ==========================================================================
+       8. RAYCASTING & INTERACTIVE MOUSE SELECTION
+       ========================================================================== */
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let hoveredCap = null;
+
+    function getIntersects(event) {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      const hitList = [];
+      [leftCapObj.root, rightCapObj.root].forEach(root => {
+        root.traverse(child => {
+          if (child.isMesh) hitList.push(child);
+        });
+      });
+
+      return raycaster.intersectObjects(hitList, true);
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      // Check if mouse is interacting with HTML UI buttons
+      if (e.target.closest('.dock-container') || e.target.closest('.header') || e.target.closest('.status-panel')) {
+        document.body.style.cursor = 'default';
+        return;
+      }
+
+      const intersects = getIntersects(e);
+      if (intersects.length > 0) {
+        let parent = intersects[0].object;
+        while (parent && parent !== leftCapObj.root && parent !== rightCapObj.root) {
+          parent = parent.parent;
+        }
+
+        if (parent === leftCapObj.root || parent === rightCapObj.root) {
+          document.body.style.cursor = 'pointer';
+          hoveredCap = (parent === leftCapObj.root) ? 'L' : 'R';
+          return;
+        }
+      }
+
+      document.body.style.cursor = 'default';
+      hoveredCap = null;
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target.closest('.dock-container') || e.target.closest('.header') || e.target.closest('.status-panel')) return;
+
+      const intersects = getIntersects(e);
+      if (intersects.length > 0) {
+        let parent = intersects[0].object;
+        while (parent && parent !== leftCapObj.root && parent !== rightCapObj.root) {
+          parent = parent.parent;
+        }
+
+        if (parent === leftCapObj.root) {
+          toggleCap('L');
+        } else if (parent === rightCapObj.root) {
+          toggleCap('R');
+        }
+      }
+    });
+
+    /* ==========================================================================
+       9. DOCK CONTROLS & THEME SWITCHER
+       ========================================================================== */
+    // Button: Toggle Both Caps
+    document.getElementById('btn-toggle-both').addEventListener('click', () => {
+      const anyClosed = !CAP_STATE.L.isOpen || !CAP_STATE.R.isOpen;
+      if (anyClosed) {
+        if (!CAP_STATE.L.isOpen) toggleCap('L');
+        setTimeout(() => { if (!CAP_STATE.R.isOpen) toggleCap('R'); }, 120);
+      } else {
+        if (CAP_STATE.L.isOpen) toggleCap('L');
+        setTimeout(() => { if (CAP_STATE.R.isOpen) toggleCap('R'); }, 120);
+      }
+    });
+
+    // Button: Toggle Individual Left/Right
+    document.getElementById('btn-toggle-left').addEventListener('click', () => toggleCap('L'));
+    document.getElementById('btn-toggle-right').addEventListener('click', () => toggleCap('R'));
+
+    // Button: Toggle Saline Solution
+    let fluidVisible = true;
+    const btnFluid = document.getElementById('btn-toggle-fluid');
+    btnFluid.addEventListener('click', () => {
+      fluidVisible = !fluidVisible;
+      gsap.to([leftFluid.scale, rightFluid.scale], {
+        y: fluidVisible ? 1 : 0.001,
+        duration: 0.4,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          leftFluid.visible = fluidVisible || leftFluid.scale.y > 0.05;
+          rightFluid.visible = fluidVisible || rightFluid.scale.y > 0.05;
+        }
+      });
+      btnFluid.innerHTML = fluidVisible
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg> Solution: On`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path><line x1="2" y1="2" x2="22" y2="22"></line></svg> Solution: Empty`;
+    });
+
+    // Button: Reset Camera View
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      gsap.to(camera.position, {
+        x: initialCamPos.x,
+        y: initialCamPos.y,
+        z: initialCamPos.z,
+        duration: 0.8,
+        ease: 'power2.inOut',
+        onUpdate: () => controls.update()
+      });
+      gsap.to(controls.target, {
+        x: 0,
+        y: 0,
+        z: 0,
+        duration: 0.8,
+        ease: 'power2.inOut'
+      });
+    });
+
+    // Theme Switcher Swatches
+    function applyTheme(themeKey) {
+      const theme = THEMES[themeKey];
+      if (!theme) return;
+      currentThemeKey = themeKey;
+
+      // Update Base Material
+      basePlasticMat.color.setHex(theme.bodyColor);
+      basePlasticMat.roughness = theme.bodyRoughness;
+
+      // Update Left Cap
+      leftCapObj.sideMat.color.setHex(theme.left.matColor);
+      leftCapObj.rimMat.color.setHex(theme.left.matColor);
+      leftCapObj.topMat.map = createCapTexture('L', theme.left, false);
+      leftCapObj.topMat.needsUpdate = true;
+
+      // Update Right Cap
+      rightCapObj.sideMat.color.setHex(theme.right.matColor);
+      rightCapObj.rimMat.color.setHex(theme.right.matColor);
+      rightCapObj.topMat.map = createCapTexture('R', theme.right, false);
+      rightCapObj.topMat.needsUpdate = true;
+
+      // Update UI Icons
+      const iconLeft = document.querySelector('.cap-icon.left');
+      const iconRight = document.querySelector('.cap-icon.right');
+      if (iconLeft) iconLeft.style.background = theme.left.iconGrad;
+      if (iconRight) iconRight.style.background = theme.right.iconGrad;
+    }
+
+    document.querySelectorAll('.swatch').forEach(swatch => {
+      swatch.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('selected'));
+        swatch.classList.add('selected');
+        applyTheme(swatch.dataset.theme);
+      });
+    });
+
+    /* ==========================================================================
+       10. SMOOTH ANIMATION RENDER LOOP
+       ========================================================================== */
+    const clock = new THREE.Clock();
+
+    // Gentle idle floating oscillation for natural life
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const elapsedTime = clock.getElapsedTime();
+
+      // Subtle solution sparkle & meniscus float
+      if (fluidVisible) {
+        leftFluid.position.y = 0.72 + Math.sin(elapsedTime * 1.5) * 0.015;
+        rightFluid.position.y = 0.72 + Math.cos(elapsedTime * 1.5) * 0.015;
+        
+        leftLens.position.y = 0.76 + Math.sin(elapsedTime * 1.5 + 0.5) * 0.012;
+        rightLens.position.y = 0.76 + Math.cos(elapsedTime * 1.5 + 0.5) * 0.012;
+      }
+
+      // Gentle hover pulse on hovered cap
+      if (hoveredCap === 'L' && !CAP_STATE.L.isOpen && !CAP_STATE.L.isAnimating) {
+        leftCapObj.root.position.y = 1.32 + Math.sin(elapsedTime * 6) * 0.03;
+      } else if (!CAP_STATE.L.isOpen && !CAP_STATE.L.isAnimating) {
+        leftCapObj.root.position.y = 1.32;
+      }
+
+      if (hoveredCap === 'R' && !CAP_STATE.R.isOpen && !CAP_STATE.R.isAnimating) {
+        rightCapObj.root.position.y = 1.32 + Math.sin(elapsedTime * 6) * 0.03;
+      } else if (!CAP_STATE.R.isOpen && !CAP_STATE.R.isAnimating) {
+        rightCapObj.root.position.y = 1.32;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    /* ==========================================================================
+       11. RESPONSIVE RESIZE LISTENER
+       ========================================================================== */
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+  </script>
+</body>
+</html>

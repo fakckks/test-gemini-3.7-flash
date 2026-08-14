@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AETERNA GENÈVE | 3D Luxury Dual-Time Chronometer</title>
+    <meta name="description" content="High-precision 3D mechanical wrist watch simulator with real-time smooth sweeping hands, dynamic date/day complications, and dual timezone tracking." />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <!-- 3D WebGL Canvas Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Overlay Layer -->
+    <div class="ui-layer">
+      
+      <!-- TOP HEADER: Brand & Dual Timezone Cards -->
+      <header class="header-row">
+        
+        <!-- Brand Insignia -->
+        <div class="brand-section glass-panel interactive">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 15"></polyline>
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2"></path>
+          </svg>
+          <div class="brand-info">
+            <h1>Aeterna Genève</h1>
+            <p>Calibre 9000 • Dual-Time GMT</p>
+          </div>
+        </div>
+
+        <!-- Dual Timezone HUD Cards -->
+        <div class="timezone-hud interactive">
+          
+          <!-- Primary Timezone (T1 / Home City) -->
+          <div class="tz-card glass-panel" id="tz1-card">
+            <div class="tz-header">
+              <span class="tz-badge">PRIMARY (T1)</span>
+              <button class="tz-select-btn" id="t1-change-btn" title="Change Primary Timezone">
+                <span id="t1-city-name">Geneva / Paris</span>
+                <i data-lucide="chevron-down" style="width: 14px; height: 14px;"></i>
+              </button>
+            </div>
+            <div class="tz-digital-time">
+              <span id="t1-digital-time">12:00:00</span>
+              <span class="ms" id="t1-digital-ms">.00</span>
+            </div>
+            <div class="tz-date-row">
+              <span id="t1-date-str">FRI 14 AUG 2026</span>
+              <span class="tz-offset-tag" id="t1-offset-tag">GMT+2</span>
+            </div>
+          </div>
+
+          <!-- Secondary Timezone (T2 / Dual GMT) -->
+          <div class="tz-card t2-card glass-panel" id="tz2-card">
+            <div class="tz-header">
+              <span class="tz-badge">DUAL TIME (T2)</span>
+              <button class="tz-select-btn" id="t2-change-btn" title="Change Dual Timezone">
+                <span id="t2-city-name">Tokyo (JST)</span>
+                <i data-lucide="chevron-down" style="width: 14px; height: 14px;"></i>
+              </button>
+            </div>
+            <div class="tz-digital-time">
+              <span id="t2-digital-time">19:00:00</span>
+              <span class="ms" id="t2-digital-ms">.00</span>
+            </div>
+            <div class="tz-date-row">
+              <span id="t2-date-str">FRI 14 AUG 2026</span>
+              <span class="tz-offset-tag" id="t2-diff-tag">+7h ahead</span>
+            </div>
+          </div>
+
+        </div>
+
+      </header>
+
+      <!-- LEFT SIDE TOOLBAR: Complications & Fast Actions -->
+      <aside class="side-toolbar left interactive">
+        <button class="tool-btn" id="btn-toggle-lume" data-tooltip="Super-LumiNova Night Glow">
+          <i data-lucide="moon" style="width: 18px; height: 18px;"></i>
+        </button>
+        <button class="tool-btn" id="btn-toggle-sweep" data-tooltip="Toggle Smooth Sweep vs 1Hz Tick">
+          <i data-lucide="activity" style="width: 18px; height: 18px;"></i>
+        </button>
+        <button class="tool-btn" id="btn-toggle-stand" data-tooltip="Toggle Display Cushion">
+          <i data-lucide="box" style="width: 18px; height: 18px;"></i>
+        </button>
+        <button class="tool-btn" id="btn-reset-view" data-tooltip="Reset Camera Angle">
+          <i data-lucide="rotate-ccw" style="width: 18px; height: 18px;"></i>
+        </button>
+      </aside>
+
+      <!-- RIGHT SIDE TOOLBAR: Customizer & Studio Modes -->
+      <aside class="side-toolbar right interactive">
+        <button class="tool-btn" id="btn-open-customizer" data-tooltip="Bespoke Watch Atelier">
+          <i data-lucide="palette" style="width: 18px; height: 18px;"></i>
+        </button>
+        <button class="tool-btn" id="btn-lighting-cycle" data-tooltip="Cycle Studio Lighting">
+          <i data-lucide="sun" style="width: 18px; height: 18px;"></i>
+        </button>
+        <button class="tool-btn" id="btn-auto-rotate" data-tooltip="360° Cinematic Turntable">
+          <i data-lucide="compass" style="width: 18px; height: 18px;"></i>
+        </button>
+      </aside>
+
+      <!-- BOTTOM BAR: Camera Presets, Time Scrubber & Escapement Audio -->
+      <footer class="bottom-bar">
+        
+        <!-- Camera Angle Presets -->
+        <div class="camera-presets-bar glass-panel interactive">
+          <button class="preset-pill active" data-cam="front">Front Dial</button>
+          <button class="preset-pill" data-cam="wrist">45° Wrist</button>
+          <button class="preset-pill" data-cam="crown">Profile / Crown</button>
+          <button class="preset-pill" data-cam="caseback">Exhibition Back</button>
+        </div>
+
+        <!-- Time Travel Scrubber & Mode Controller -->
+        <div class="time-controller-bar glass-panel interactive">
+          <button class="mode-toggle-btn live" id="btn-live-toggle">
+            <span class="status-dot"></span>
+            <span id="live-label">LIVE SYNC</span>
+          </button>
+
+          <div class="time-slider-wrap">
+            <input type="range" class="time-slider" id="time-scrubber" min="0" max="86399" value="43200" title="Scrub 24-Hour Time" />
+          </div>
+
+          <button class="mode-toggle-btn" id="btn-speed-toggle" title="Fast Forward Simulation">
+            <i data-lucide="fast-forward" style="width: 14px; height: 14px;"></i>
+            <span id="speed-label">1x</span>
+          </button>
+        </div>
+
+        <!-- Mechanical Escapement Sound Generator -->
+        <div class="sound-toggle-wrap glass-panel interactive">
+          <button class="sound-btn" id="btn-sound-toggle" title="Toggle Mechanical Escapement Sound">
+            <i data-lucide="volume-x" id="sound-icon" style="width: 18px; height: 18px;"></i>
+          </button>
+          <input type="range" class="volume-slider" id="sound-volume" min="0" max="1" step="0.05" value="0.25" title="Escapement Volume" />
+        </div>
+
+      </footer>
+
+    </div>
+
+    <!-- BESPOKE WATCH ATELIER (Customizer Drawer) -->
+    <div class="customizer-drawer glass-panel interactive" id="customizer-drawer">
+      <div class="drawer-header">
+        <h3>Watch Customizer</h3>
+        <button class="close-btn" id="btn-close-customizer">
+          <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+        </button>
+      </div>
+
+      <!-- Case Material -->
+      <div class="custom-section">
+        <label>Case & Hardware Finish</label>
+        <div class="swatch-grid">
+          <button class="swatch-btn active" data-case="steel" style="background: linear-gradient(135deg, #ebedf0, #8a96a3);">Steel</button>
+          <button class="swatch-btn" data-case="rose_gold" style="background: linear-gradient(135deg, #fcd5c5, #b86b4d);">Rose</button>
+          <button class="swatch-btn" data-case="yellow_gold" style="background: linear-gradient(135deg, #fde68a, #b45309);">Gold</button>
+          <button class="swatch-btn" data-case="black_ceramic" style="background: linear-gradient(135deg, #27272a, #09090b);">Ceramic</button>
+        </div>
+      </div>
+
+      <!-- Dial Color & Style -->
+      <div class="custom-section">
+        <label>Dial Texture & Tone</label>
+        <div class="swatch-grid">
+          <button class="swatch-btn active" data-dial="#0c1e38" data-style="sunburst" style="background: #0c1e38;">Navy</button>
+          <button class="swatch-btn" data-dial="#062e1e" data-style="sunburst" style="background: #062e1e;">Emerald</button>
+          <button class="swatch-btn" data-dial="#12151a" data-style="guilloche" style="background: #12151a;">Obsidian</button>
+          <button class="swatch-btn" data-dial="#e2e8f0" data-style="sunburst" style="background: #cbd5e1; color: #1e293b;">Silver</button>
+        </div>
+      </div>
+
+      <!-- Bezel Style -->
+      <div class="custom-section">
+        <label>24-Hour GMT Bezel</label>
+        <div class="pill-group">
+          <button class="pill-option active" data-bezel="pepsi">Pepsi (Blue/Red)</button>
+          <button class="pill-option" data-bezel="batman">Batman (Blue/Blk)</button>
+          <button class="pill-option" data-bezel="monochrome">Ceramic Nero</button>
+          <button class="pill-option" data-bezel="green">Kermit Green</button>
+        </div>
+      </div>
+
+      <!-- Strap Type & Color -->
+      <div class="custom-section">
+        <label>Strap & Bracelet</label>
+        <div class="pill-group">
+          <button class="pill-option active" data-straptype="leather" data-strapcolor="#2e1a10">Croc Brown</button>
+          <button class="pill-option" data-straptype="leather" data-strapcolor="#101217">Italian Black</button>
+          <button class="pill-option" data-straptype="steel">Oyster Steel</button>
+        </div>
+      </div>
+
+      <!-- Studio Lighting -->
+      <div class="custom-section">
+        <label>Lighting Environment</label>
+        <div class="pill-group">
+          <button class="pill-option active" data-light="boutique">Boutique</button>
+          <button class="pill-option" data-light="studio">Studio Softbox</button>
+          <button class="pill-option" data-light="golden">Golden Hour</button>
+          <button class="pill-option" data-light="cyber">Cyberpunk</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMEZONE SELECTION MODAL -->
+    <div class="tz-modal-backdrop interactive" id="tz-modal">
+      <div class="tz-modal glass-panel">
+        <div class="drawer-header">
+          <h3 id="tz-modal-title">Select Timezone</h3>
+          <button class="close-btn" id="btn-close-tz-modal">
+            <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+          </button>
+        </div>
+        <input type="text" class="tz-search-input" id="tz-search" placeholder="Search world city or timezone..." />
+        <div class="tz-list" id="tz-list-container">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Application Script -->
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
